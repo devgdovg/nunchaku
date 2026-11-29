@@ -385,15 +385,15 @@ void GEMM_W4A4_Launch<GEMMConfig_W4A4_FP16, false>::gemm_w4a4(
                      }},
                     {});
             } else {
-                launch_lora.template operator()<
-                    typename GEMM::EpilogueCombination<EpilogueRope, typename GEMM::EpilogueDefault>,
-                    typename GEMM::EpilogueNop>({argsRope,
-                                                 typename GEMM::EpilogueDefault::Arguments{
-                                                     .out     = out.data_ptr<half_t>(),
-                                                     .actualM = actualM,
-                                                     .actualN = actualN,
-                                                 }},
-                                                {});
+                launch_lora.template
+                operator()<typename GEMM::EpilogueCombination<EpilogueRope, typename GEMM::EpilogueDefault>,
+                           typename GEMM::EpilogueNop>({argsRope,
+                                                        typename GEMM::EpilogueDefault::Arguments{
+                                                            .out     = out.data_ptr<half_t>(),
+                                                            .actualM = actualM,
+                                                            .actualN = actualN,
+                                                        }},
+                                                       {});
             }
         } else {
             // Half-split RoPE currently supports only the standard `out` path.
@@ -405,15 +405,15 @@ void GEMM_W4A4_Launch<GEMMConfig_W4A4_FP16, false>::gemm_w4a4(
                      .rmsnorm_weight_k = norm_k.data_ptr<half_t>(),
                      .epsilon          = 1e-6,
             };
-            launch_lora.template operator()<
-                typename GEMM::EpilogueCombination<EpilogueRope, typename GEMM::EpilogueDefault>,
-                typename GEMM::EpilogueNop>({argsRope,
-                                             typename GEMM::EpilogueDefault::Arguments{
-                                                 .out     = out.data_ptr<half_t>(),
-                                                 .actualM = actualM,
-                                                 .actualN = actualN,
-                                             }},
-                                            {});
+            launch_lora
+                .template operator()<typename GEMM::EpilogueCombination<EpilogueRope, typename GEMM::EpilogueDefault>,
+                                     typename GEMM::EpilogueNop>({argsRope,
+                                                                  typename GEMM::EpilogueDefault::Arguments{
+                                                                      .out     = out.data_ptr<half_t>(),
+                                                                      .actualM = actualM,
+                                                                      .actualN = actualN,
+                                                                  }},
+                                                                 {});
         }
 
     } else if (out.valid()) {

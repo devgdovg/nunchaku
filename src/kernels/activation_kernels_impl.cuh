@@ -109,22 +109,34 @@ struct SituVecTraits;
 template<>
 struct SituVecTraits<half> {
     using vec_t = half2;
-    __device__ __forceinline__ static float2 to_float2(vec_t v) { return __half22float2(v); }
-    __device__ __forceinline__ static vec_t from_float2(float2 v) { return __floats2half2_rn(v.x, v.y); }
+    __device__ __forceinline__ static float2 to_float2(vec_t v) {
+        return __half22float2(v);
+    }
+    __device__ __forceinline__ static vec_t from_float2(float2 v) {
+        return __floats2half2_rn(v.x, v.y);
+    }
 };
 
 template<>
 struct SituVecTraits<__nv_bfloat16> {
     using vec_t = __nv_bfloat162;
-    __device__ __forceinline__ static float2 to_float2(vec_t v) { return __bfloat1622float2(v); }
-    __device__ __forceinline__ static vec_t from_float2(float2 v) { return __floats2bfloat162_rn(v.x, v.y); }
+    __device__ __forceinline__ static float2 to_float2(vec_t v) {
+        return __bfloat1622float2(v);
+    }
+    __device__ __forceinline__ static vec_t from_float2(float2 v) {
+        return __floats2bfloat162_rn(v.x, v.y);
+    }
 };
 
 template<>
 struct SituVecTraits<float> {
     using vec_t = float2;
-    __device__ __forceinline__ static float2 to_float2(vec_t v) { return v; }
-    __device__ __forceinline__ static vec_t from_float2(float2 v) { return v; }
+    __device__ __forceinline__ static float2 to_float2(vec_t v) {
+        return v;
+    }
+    __device__ __forceinline__ static vec_t from_float2(float2 v) {
+        return v;
+    }
 };
 
 __device__ __forceinline__ float situ_tanh(float x) {
@@ -152,14 +164,14 @@ __global__ void situ_and_mul_kernel(scalar_t *__restrict__ out,         // [...,
     using traits = SituVecTraits<scalar_t>;
     using vec_t  = typename traits::vec_t;
 
-    const int token_idx = blockIdx.x;
-    const scalar_t *up  = input + int64_t(token_idx) * 2 * d;
+    const int token_idx  = blockIdx.x;
+    const scalar_t *up   = input + int64_t(token_idx) * 2 * d;
     const scalar_t *gate = up + d;
-    scalar_t *dst       = out + int64_t(token_idx) * d;
+    scalar_t *dst        = out + int64_t(token_idx) * d;
 
     for (int idx = threadIdx.x * 2; idx < d; idx += blockDim.x * 2) {
-        const float2 hidden = traits::to_float2(*reinterpret_cast<const vec_t *>(up + idx));
-        const float2 gate_v = traits::to_float2(*reinterpret_cast<const vec_t *>(gate + idx));
+        const float2 hidden                   = traits::to_float2(*reinterpret_cast<const vec_t *>(up + idx));
+        const float2 gate_v                   = traits::to_float2(*reinterpret_cast<const vec_t *>(gate + idx));
         *reinterpret_cast<vec_t *>(dst + idx) = traits::from_float2(situ_pair(hidden, gate_v));
     }
 }

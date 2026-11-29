@@ -534,16 +534,15 @@ public:
 #pragma unroll
                 for (int n = 0; n < WARP_N_TILES_PER_HEAD / 2; n++) {
                     constexpr int n_hi_delta = WARP_N_TILES_PER_HEAD / 2;
-                    packed_f32psum_t rms_lo = packed_fp16_to_fp32(
-                        EpilogueRMSNormRope::load_rmsnorm_from_shmem(&shmem_rmsnorm[warpId][0], n));
+                    packed_f32psum_t rms_lo =
+                        packed_fp16_to_fp32(EpilogueRMSNormRope::load_rmsnorm_from_shmem(&shmem_rmsnorm[warpId][0], n));
                     packed_f32psum_t rms_hi = packed_fp16_to_fp32(
                         EpilogueRMSNormRope::load_rmsnorm_from_shmem(&shmem_rmsnorm[warpId][0], n + n_hi_delta));
 
 #pragma unroll
                     for (int m = 0; m < WARP_M_TILES; m++) {
                         packed_f32psum_t lo = packed_fp16_to_fp32(fpsum[m * WARP_N_TILES + n + n_offset]);
-                        packed_f32psum_t hi = packed_fp16_to_fp32(
-                            fpsum[m * WARP_N_TILES + n + n_hi_delta + n_offset]);
+                        packed_f32psum_t hi = packed_fp16_to_fp32(fpsum[m * WARP_N_TILES + n + n_hi_delta + n_offset]);
 
                         lo.data[0] *= rmsnorm_coef[head][m][0] * rms_lo.data[0];
                         lo.data[1] *= rmsnorm_coef[head][m][0] * rms_lo.data[1];
@@ -583,7 +582,7 @@ public:
                         apply_pair(6, angle_base + 8, rope_hi);
                         apply_pair(7, angle_base + 9, rope_hi);
 
-                        fpsum[m * WARP_N_TILES + n + n_offset] = packed_fp32_to_fp16(lo);
+                        fpsum[m * WARP_N_TILES + n + n_offset]              = packed_fp32_to_fp16(lo);
                         fpsum[m * WARP_N_TILES + n + n_hi_delta + n_offset] = packed_fp32_to_fp16(hi);
                     }
                 }

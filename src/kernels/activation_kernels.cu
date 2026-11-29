@@ -73,7 +73,7 @@ void silu(Tensor &out,   // [..., d]
     LAUNCH_ACTIVATION_KERNEL(vllm::silu);
 }
 
-void situ_and_mul(Tensor &out,    // [..., d]
+void situ_and_mul(Tensor &out,   // [..., d]
                   Tensor &input) // [..., 2 * d]
 {
     const int d = input.size(-1) / 2;

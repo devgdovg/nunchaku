@@ -241,11 +241,11 @@ void test_rmsnorm_rope(torch::Tensor input,
                        torch::Tensor rotary_emb,
                        int rope_mode = 0) {
     nunchaku::kernels::test_rmsnorm_rope(from_torch(input),
-                                        from_torch(output),
-                                        from_torch(norm_q),
-                                        from_torch(norm_k),
-                                        from_torch(rotary_emb),
-                                        rope_mode);
+                                         from_torch(output),
+                                         from_torch(norm_q),
+                                         from_torch(norm_k),
+                                         from_torch(rotary_emb),
+                                         rope_mode);
 }
 
 void test_pack_qkv(torch::Tensor input, torch::Tensor out_q, torch::Tensor out_k, torch::Tensor out_v, int numTokens) {

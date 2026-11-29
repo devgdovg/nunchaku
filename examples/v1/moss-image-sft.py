@@ -13,16 +13,16 @@ if not ckpt_path or not os.path.isfile(ckpt_path) or not lora_path or not os.pat
     )
     sys.exit(0)
 
-import gc # noqa: E402
-import math # noqa: E402
+import gc  # noqa: E402
+import math  # noqa: E402
 
-import numpy as np # noqa: E402
-import torch # noqa: E402
-from diffusers import DiffusionPipeline # noqa: E402
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+from diffusers import DiffusionPipeline  # noqa: E402
 
-from nunchaku import NunchakuMOSSImageTransformer # noqa: E402
-from nunchaku.models.transformers.moss_image_lora import merge_moss_image_lora # noqa: E402
-from nunchaku.utils import get_precision # noqa: E402
+from nunchaku import NunchakuMOSSImageTransformer  # noqa: E402
+from nunchaku.models.transformers.moss_image_lora import merge_moss_image_lora  # noqa: E402
+from nunchaku.utils import get_precision  # noqa: E402
 
 
 def _env_flag(name: str, default: bool = True) -> bool:

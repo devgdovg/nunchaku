@@ -67,7 +67,7 @@ def get_sm_targets() -> list[str]:
 if __name__ == "__main__":
     fp = open("nunchaku/__version__.py", "r").read()
     version = eval(fp.strip().split()[-1])
-    
+
     devg_version = "devg1.1"
 
     torch_version = torch.__version__.split("+")[0]

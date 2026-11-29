@@ -46,8 +46,7 @@ class MOSSImageW4A4OProject(SVDQW4A4Linear):
         batch_size, seq_len, channels = x.shape
         if residual.shape != (batch_size, seq_len, self.out_features):
             raise ValueError(
-                f"residual must have shape {(batch_size, seq_len, self.out_features)}, "
-                f"got {tuple(residual.shape)}"
+                f"residual must have shape {(batch_size, seq_len, self.out_features)}, " f"got {tuple(residual.shape)}"
             )
         if gate.numel() != self.out_features:
             raise ValueError(f"gate must contain {self.out_features} elements, got {gate.numel()}")
@@ -63,9 +62,7 @@ class MOSSImageW4A4OProject(SVDQW4A4Linear):
             gate = gate.contiguous()
 
         if output is None:
-            output = torch.empty(
-                batch_size * seq_len, self.out_features, dtype=x.dtype, device=x.device
-            )
+            output = torch.empty(batch_size * seq_len, self.out_features, dtype=x.dtype, device=x.device)
 
         quantized_x, ascales, lora_act_out = self.quantize(x)
         svdq_gemm_w4a4_gated_residual_cuda(

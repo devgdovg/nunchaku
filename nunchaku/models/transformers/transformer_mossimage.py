@@ -333,7 +333,9 @@ class NunchakuMOSSImageBlock(nn.Module):
             {
                 "qkv": SVDQW4A4Linear.from_linear(qkv, precision=precision, rank=rank),
                 "o": MOSSImageW4A4OProject.from_linear(orig.proj["o"], precision=precision, rank=rank),
-                "ffn_up_gate": MOSSImageW4A4FFNUpGateProject.from_linear(orig.proj["ffn_up_gate"], precision=precision, rank=rank),
+                "ffn_up_gate": MOSSImageW4A4FFNUpGateProject.from_linear(
+                    orig.proj["ffn_up_gate"], precision=precision, rank=rank
+                ),
                 "ffn_down": SVDQW4A4Linear.from_linear(orig.proj["ffn_down"], precision=precision, rank=rank),
             }
         )

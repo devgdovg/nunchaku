@@ -351,13 +351,8 @@ class NunchakuZImageTransformer2DModel(ZImageTransformer2DModel, NunchakuModelLo
         self.register_rope_hook(rope_hook)
         try:
             return super().forward(
-                x,
-                t,
-                cap_feats,
-                patch_size=patch_size,
-                f_patch_size=f_patch_size,
-                return_dict=return_dict,
-                **kwargs)
+                x, t, cap_feats, patch_size=patch_size, f_patch_size=f_patch_size, return_dict=return_dict, **kwargs
+            )
         finally:
             self.unregister_rope_hook()
             del rope_hook
