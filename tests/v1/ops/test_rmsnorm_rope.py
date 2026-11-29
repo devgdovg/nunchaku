@@ -2,8 +2,8 @@
 
 import pytest
 import torch
-from nunchaku._C import ops
 
+from nunchaku._C import ops
 from nunchaku.models.embeddings import pack_rotemb
 
 HEAD_DIM = 128

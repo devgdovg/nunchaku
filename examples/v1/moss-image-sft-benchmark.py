@@ -120,10 +120,10 @@ def _bench_transformer() -> None:
     def _measure_pack(name: str, value: torch.Tensor) -> None:
         pack_times = []
         for _ in range(5):
-            transformer._rope_cache.clear()
+            transformer._rope_cache.clear() # noqa: F821
             _sync()
             start = time.perf_counter()
-            transformer._rope_cache.pack(value)
+            transformer._rope_cache.pack(value) # noqa: F821
             _sync()
             pack_times.append((time.perf_counter() - start) * 1e3)
         print(f"{name} rope pack: median={statistics.median(pack_times):.3f} ms")
@@ -133,7 +133,7 @@ def _bench_transformer() -> None:
 
     def call():
         with torch.no_grad():
-            transformer(hidden, timestep, context, encoder_attention_mask=mask)
+            transformer(hidden, timestep, context, encoder_attention_mask=mask) # noqa: F821
 
     times, peak_gib = _timed(call)
     _summary("transformer forward", times, peak_gib)
@@ -169,7 +169,7 @@ def _bench_pipeline() -> None:
     pipe = _load_pipeline(transformer)
 
     def call():
-        pipe(
+        pipe( # noqa: F821
             PROMPT,
             height=HEIGHT,
             width=WIDTH,
