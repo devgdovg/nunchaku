@@ -39,6 +39,7 @@ def svdq_gemm_w4a4_cuda(
     out_k: torch.Tensor | None = None,
     out_v: torch.Tensor | None = None,
     attn_tokens: int = 0,
+    rope_mode: int = 0,
 ):
     """
     Quantized GEMM using SVDQuant W4A4 CUDA kernel, with support for LoRA, rotary embeddings, normalization, and fused activations.
@@ -74,7 +75,8 @@ def svdq_gemm_w4a4_cuda(
     norm_k : torch.Tensor or None, shape (HEAD_DIM,), dtype float16 or bfloat16, optional
         Key RMS normalization.
     rotary_emb : torch.Tensor or None, shape (M, HEAD_DIM // 2, 2, 2), dtype float32, optional
-        Packed rotary embeddings.
+        Packed rotary embeddings. For ``rope_mode=1`` this is the simple
+        ``[M, HEAD_DIM]`` layout (first half sin, second half cos).
     bias : torch.Tensor or None, shape (N,), dtype float16 or bfloat16, optional
         Bias tensor.
     smooth_factor : torch.Tensor or None, shape (N,), dtype float16 or bfloat16, optional
@@ -103,6 +105,9 @@ def svdq_gemm_w4a4_cuda(
         Packed quantized V for attention (used in ``nunchaku-fp16`` attention).
     attn_tokens : int, default=0
         Number of attention tokens.
+    rope_mode : int, default=0
+        0 = interleaved RoPE (existing behavior), 1 = half-split RoPE with the
+        simple sin|cos layout.
 
     Returns
     -------
@@ -157,4 +162,49 @@ def svdq_gemm_w4a4_cuda(
         out_k,
         out_v,
         attn_tokens,
+        rope_mode,
+    )
+
+
+def svdq_gemm_w4a4_gated_residual_cuda(
+    act: torch.Tensor,
+    wgt: torch.Tensor,
+    out: torch.Tensor,
+    ascales: torch.Tensor,
+    wscales: torch.Tensor,
+    lora_act_in: torch.Tensor,
+    lora_up: torch.Tensor,
+    wcscales: torch.Tensor,
+    residual: torch.Tensor,
+    gate: torch.Tensor,
+    fp4: bool = True,
+    alpha: float | None = 1.0,
+):
+    """W4A4 GEMM with the MOSS gated-residual epilogue.
+
+    Computes ``out = residual + gemm(act, wgt) * gate`` in the phase 2 epilogue.
+    ``gate`` is a per-sample vector broadcast over tokens.
+    """
+    if alpha is None:
+        alpha = 1.0
+    if gate.ndim != 1:
+        gate = gate.reshape(-1)
+    if not gate.is_contiguous():
+        gate = gate.contiguous()
+    if not residual.is_contiguous():
+        residual = residual.contiguous()
+
+    ops.gemm_w4a4_gated_residual(
+        act,
+        wgt,
+        out,
+        ascales,
+        wscales,
+        lora_act_in,
+        lora_up,
+        wcscales,
+        residual,
+        gate,
+        fp4,
+        alpha,
     )

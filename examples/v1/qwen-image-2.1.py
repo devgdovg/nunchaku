@@ -12,11 +12,11 @@ if not ckpt_path or not os.path.isfile(ckpt_path):
     )
     sys.exit(0)
 
-import torch
-from diffusers import QwenImage21Pipeline
+import torch  # noqa: E402
+from diffusers import QwenImage21Pipeline  # noqa: E402
 
-from nunchaku import NunchakuQwenImage21Transformer2DModel
-from nunchaku.utils import get_precision
+from nunchaku import NunchakuQwenImage21Transformer2DModel  # noqa: E402
+from nunchaku.utils import get_precision  # noqa: E402
 
 if __name__ == "__main__":
     precision = get_precision()

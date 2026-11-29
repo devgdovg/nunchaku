@@ -2,6 +2,7 @@
 
 #include "interop/torch.h"
 #include "kernels/zgemm/zgemm.h"
+#include "kernels/activation_kernels.h"
 #include "kernels/awq/gemv_awq.h"
 #include "kernels/awq/gemm_awq.h"
 
@@ -35,7 +36,8 @@ void gemm_w4a4(std::optional<torch::Tensor> act,            // packed act [M, K 
                std::optional<torch::Tensor> out_q, // packed attention [B, H, M, D]
                std::optional<torch::Tensor> out_k, // packed attention [B, H, M, D]
                std::optional<torch::Tensor> out_v, // packed attention [B, H, M, D]
-               int attn_tokens) {
+               int attn_tokens,
+               int rope_mode = 0) {
     TorchOpContext ctx;
     spdlog::trace("running gemm_w4a4: ");
 
@@ -76,8 +78,81 @@ void gemm_w4a4(std::optional<torch::Tensor> act,            // packed act [M, K 
                                  getTensor(out_q),
                                  getTensor(out_k),
                                  getTensor(out_v),
-                                 attn_tokens);
+                                 attn_tokens,
+                                 rope_mode);
     // Tensor::synchronizeDevice();
+}
+
+void gemm_w4a4_gated_residual(torch::Tensor act,
+                              torch::Tensor wgt,
+                              torch::Tensor out,
+                              torch::Tensor ascales,
+                              torch::Tensor wscales,
+                              torch::Tensor lora_act_in,
+                              torch::Tensor lora_up,
+                              torch::Tensor wcscales,
+                              torch::Tensor residual,
+                              torch::Tensor gate,
+                              bool fp4,
+                              float alpha) {
+    TorchOpContext ctx;
+    spdlog::trace("running gemm_w4a4_gated_residual: ");
+
+    TORCH_CHECK(fp4, "gated residual fusion currently requires NVFP4");
+    TORCH_CHECK(out.dim() == 2, "out must be [M, N]");
+    TORCH_CHECK(residual.numel() == out.numel(), "residual must match out shape");
+    TORCH_CHECK(gate.numel() == out.size(1), "gate must contain out_features elements");
+    TORCH_CHECK(residual.scalar_type() == out.scalar_type(), "residual dtype must match out");
+    TORCH_CHECK(gate.scalar_type() == out.scalar_type(), "gate dtype must match out");
+
+    const int rank = static_cast<int>(lora_up.size(1));
+    std::vector<float> lora_scales((rank + 15) / 16, 1.0f);
+
+    nunchaku::kernels::gemm_w4a4(from_torch(act),
+                                 from_torch(wgt),
+                                 from_torch(out),
+                                 {},
+                                 from_torch(ascales),
+                                 from_torch(wscales),
+                                 {},
+                                 {},
+                                 from_torch(lora_act_in),
+                                 from_torch(lora_up),
+                                 {},
+                                 {},
+                                 {},
+                                 {},
+                                 {},
+                                 {},
+                                 {},
+                                 {},
+                                 {},
+                                 false,
+                                 lora_scales,
+                                 false,
+                                 fp4,
+                                 alpha,
+                                 from_torch(wcscales),
+                                 {},
+                                 {},
+                                 {},
+                                 0,
+                                 0,
+                                 from_torch(residual),
+                                 from_torch(gate));
+}
+
+void situ_and_mul(torch::Tensor input, torch::Tensor output) {
+    TorchOpContext ctx;
+    TORCH_CHECK(input.dim() == 2, "input must be [M, 2 * D]");
+    TORCH_CHECK(output.dim() == 2, "output must be [M, D]");
+    TORCH_CHECK(input.size(1) % 2 == 0, "input last dimension must be even");
+    TORCH_CHECK(output.size(0) == input.size(0) && output.size(1) == input.size(1) / 2);
+    TORCH_CHECK(input.scalar_type() == output.scalar_type(), "input/output dtype mismatch");
+
+    Tensor in  = from_torch(input);
+    Tensor out = from_torch(output);
+    ::situ_and_mul(out, in);
 }
 
 void quantize_w4a4_act_fuse_lora(std::optional<torch::Tensor> input,
@@ -159,10 +234,18 @@ gemm_awq(torch::Tensor _in_feats, torch::Tensor _kernel, torch::Tensor _scaling_
     return output;
 }
 
-void test_rmsnorm_rope(
-    torch::Tensor input, torch::Tensor output, torch::Tensor norm_q, torch::Tensor norm_k, torch::Tensor rotary_emb) {
-    nunchaku::kernels::test_rmsnorm_rope(
-        from_torch(input), from_torch(output), from_torch(norm_q), from_torch(norm_k), from_torch(rotary_emb));
+void test_rmsnorm_rope(torch::Tensor input,
+                       torch::Tensor output,
+                       torch::Tensor norm_q,
+                       torch::Tensor norm_k,
+                       torch::Tensor rotary_emb,
+                       int rope_mode = 0) {
+    nunchaku::kernels::test_rmsnorm_rope(from_torch(input),
+                                         from_torch(output),
+                                         from_torch(norm_q),
+                                         from_torch(norm_k),
+                                         from_torch(rotary_emb),
+                                         rope_mode);
 }
 
 void test_pack_qkv(torch::Tensor input, torch::Tensor out_q, torch::Tensor out_k, torch::Tensor out_v, int numTokens) {
