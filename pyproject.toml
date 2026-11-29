@@ -37,7 +37,7 @@ optional-dependencies.ci = [
   "cache-dit==1.1.9",
   "controlnet-aux==0.0.10",
   "datasets==3.6",
-  "diffusers==0.42.0",
+  "diffusers==0.42",
   "facexlib==0.3",
   "huggingface-hub==0.34",
   "image-gen-aux @ git+https://github.com/asomoza/image_gen_aux.git@e08ae3d",
