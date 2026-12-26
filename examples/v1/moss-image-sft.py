@@ -30,6 +30,16 @@ def _env_flag(name: str, default: bool = True) -> bool:
     return value in ("1", "true", "yes", "on")
 
 
+def _parse_layout(value: str) -> tuple[int, int, int] | None:
+    value = value.strip()
+    if not value:
+        return None
+    parts = tuple(int(item) for item in value.split(","))
+    if len(parts) != 3:
+        raise ValueError(f"MOSS_IMAGE_LAYOUT must be block_m,block_n,num_warps, got {value!r}")
+    return parts
+
+
 def _load_pipeline(transformer=None):
     kwargs = {
         "custom_pipeline": "pipeline_moss_image",
@@ -103,6 +113,7 @@ if __name__ == "__main__":
     strength = float(os.environ.get("MOSS_IMAGE_LORA_STRENGTH", "0.7"))
     bf16_output = os.environ.get("MOSS_IMAGE_BF16_OUTPUT", "moss-image-sft-bf16-lora.png")
     fp4_output = os.environ.get("MOSS_IMAGE_FP4_OUTPUT", "moss-image-sft-fp4.png")
+    layout = _parse_layout(os.environ.get("MOSS_IMAGE_LAYOUT", ""))
 
     # 1) bf16 baseline: explicitly merge the DMD LoRA into the official transformer.
     pipe = _load_pipeline()
@@ -119,8 +130,13 @@ if __name__ == "__main__":
         torch_dtype=torch.bfloat16,
         device="cpu",
     )
+    if layout is not None:
+        transformer.set_w4a4_layout(layout)
     pipe = _load_pipeline(transformer=transformer)
-    print(f"quantized pipeline: transformer={type(pipe.transformer).__name__}, fused qkv+norm+RoPE")
+    print(
+        f"quantized pipeline: transformer={type(pipe.transformer).__name__}, fused qkv+norm+RoPE, "
+        f"w4a4_layout={layout if layout is not None else 'default'}"
+    )
     fp4_image = _generate(pipe, prompt, height, width, steps, guidance_scale, seed)
 
     _save_and_compare(bf16_image, fp4_image, os.path.abspath(bf16_output), os.path.abspath(fp4_output))

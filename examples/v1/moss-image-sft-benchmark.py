@@ -181,7 +181,7 @@ def _bench_pipeline() -> None:
     pipe = _load_pipeline(transformer)
 
     def call():
-        pipe(  # noqa: F821
+        return pipe(  # noqa: F821
             PROMPT,
             height=HEIGHT,
             width=WIDTH,
