@@ -32,6 +32,12 @@ static void invoke_launch(Tensor::ScalarType dtype,
             launch.template operator()<GEMMConfig_W4A4_BF16_M128, true>();
         } else if (block_m == 64 && block_n == 128 && num_warps == 2) {
             launch.template operator()<GEMMConfig_W4A4_BF16_M64, true>();
+        } else if (block_m == 256 && block_n == 64 && num_warps == 8) {
+            launch.template operator()<GEMMConfig_W4A4_BF16_M256_N64, true>();
+        } else if (block_m == 128 && block_n == 64 && num_warps == 4) {
+            launch.template operator()<GEMMConfig_W4A4_BF16_M128_N64, true>();
+        } else if (block_m == 64 && block_n == 64 && num_warps == 2) {
+            launch.template operator()<GEMMConfig_W4A4_BF16_M64_N64, true>();
         } else {
             assert(false);
         }

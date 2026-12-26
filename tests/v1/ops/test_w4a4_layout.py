@@ -1,7 +1,10 @@
 """Unit tests for the W4A4 layout selector (no GPU required)."""
 
 import pytest
+from torch import nn
 
+from nunchaku.models.linear import SVDQW4A4Linear
+from nunchaku.models.transformers.transformer_mossimage import NunchakuMOSSImageTransformer
 from nunchaku.ops.layout import DEFAULT_W4A4_LAYOUT, SUPPORTED_W4A4_LAYOUTS, W4A4Layout, coerce_w4a4_layout
 
 
@@ -36,3 +39,20 @@ def test_invalid_layout_rejected(value):
 def test_invalid_layout_type_rejected():
     with pytest.raises(TypeError):
         coerce_w4a4_layout("256x128x8")
+
+
+def test_moss_layout_keeps_qkv_block_n_128():
+    class Dummy(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.proj = nn.ModuleDict(
+                {
+                    "qkv": SVDQW4A4Linear(16, 16, rank=16, precision="nvfp4"),
+                    "o": SVDQW4A4Linear(16, 16, rank=16, precision="nvfp4"),
+                }
+            )
+
+    dummy = Dummy()
+    NunchakuMOSSImageTransformer.set_w4a4_layout(dummy, (128, 64, 4))
+    assert dummy.proj["qkv"].layout == W4A4Layout(128, 128, 4)
+    assert dummy.proj["o"].layout == W4A4Layout(128, 64, 4)

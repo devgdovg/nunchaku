@@ -58,7 +58,11 @@ def test_moss_projections_across_block_m_layouts():
     ffn_dim = transformer.config.ffn_dim
     head_dim = dim // transformer.config.num_heads
 
-    baseline_layout = SUPPORTED_W4A4_LAYOUTS[0]
+    # The original checkpoint is packed with warp_n=128, so this test only
+    # exercises the BLOCK_N=128 layout family.
+    block_m_layouts = tuple(layout for layout in SUPPORTED_W4A4_LAYOUTS if layout.block_n == 128)
+
+    baseline_layout = block_m_layouts[0]
 
     for seq_len in seq_lens:
         y = torch.randn(1, seq_len, dim, device="cuda", dtype=torch.bfloat16)
@@ -95,7 +99,7 @@ def test_moss_projections_across_block_m_layouts():
             }
 
         reference = collect(baseline_layout)
-        for layout in SUPPORTED_W4A4_LAYOUTS[1:]:
+        for layout in block_m_layouts[1:]:
             actual = collect(layout)
             for name, expected in reference.items():
                 _check(f"seq_len={seq_len} layout={layout.as_tuple()} {name}", actual[name], expected, atol, rtol)

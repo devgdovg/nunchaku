@@ -154,31 +154,37 @@ void GEMM_W4A4_Launch<GEMMConfig_W4A4_FP16, false>::gemm_w4a4(
         };
 
         if (rotary_emb.valid()) {
-            assert(!residual.valid() && !gate.valid());
-            assert(norm_q.valid() && norm_k.valid());
-            assert(rotary_emb.scalar_type() == Tensor::FP32);
-            assert(rotary_emb.ndims() == 3);
-            assert(rotary_emb.shape[0] * rotary_emb.shape[1] == M);
-            assert(rope_mode == 1);
-            assert(alpha == 1.0f);
+            if constexpr (GEMM::BLOCK_N >= 128 && GEMM::BLOCK_N % 128 == 0) {
+                assert(!residual.valid() && !gate.valid());
+                assert(norm_q.valid() && norm_k.valid());
+                assert(rotary_emb.scalar_type() == Tensor::FP32);
+                assert(rotary_emb.ndims() == 3);
+                assert(rotary_emb.shape[0] * rotary_emb.shape[1] == M);
+                assert(rope_mode == 1);
+                assert(alpha == 1.0f);
 
-            using RopeEp = typename Epilogues::EpilogueRMSNormRopeHalfSplit;
-            assert(rotary_emb.shape[2] == RopeEp::HEAD_DIM);
-            auto ropeArgs = typename RopeEp::Arguments{
-                .rotary_emb       = rotary_emb.data_ptr<typename RopeEp::packed_rotemb_t>(),
-                .rmsnorm_weight_q = norm_q.data_ptr<half_t>(),
-                .rmsnorm_weight_k = norm_k.data_ptr<half_t>(),
-                .epsilon          = 1e-6,
-            };
-            using DefaultEp = typename GEMM::EpilogueDefault;
-            using Final     = typename GEMM::template EpilogueCombination<RopeEp, DefaultEp>;
-            typename Final::Arguments finalArgs{
-                ropeArgs,
-                typename DefaultEp::Arguments{.out = out.data_ptr<half_t>(), .actualM = actualM, .actualN = actualN},
-            };
-            dispatchBool(bias.valid(), [&]<bool USE_BIAS>() {
-                launch_with_epilogue.template operator()<Final, USE_BIAS, false>(finalArgs);
-            });
+                using RopeEp = typename Epilogues::EpilogueRMSNormRopeHalfSplit;
+                assert(rotary_emb.shape[2] == RopeEp::HEAD_DIM);
+                auto ropeArgs = typename RopeEp::Arguments{
+                    .rotary_emb       = rotary_emb.data_ptr<typename RopeEp::packed_rotemb_t>(),
+                    .rmsnorm_weight_q = norm_q.data_ptr<half_t>(),
+                    .rmsnorm_weight_k = norm_k.data_ptr<half_t>(),
+                    .epsilon          = 1e-6,
+                };
+                using DefaultEp = typename GEMM::EpilogueDefault;
+                using Final     = typename GEMM::template EpilogueCombination<RopeEp, DefaultEp>;
+                typename Final::Arguments finalArgs{
+                    ropeArgs,
+                    typename DefaultEp::Arguments{
+                        .out = out.data_ptr<half_t>(), .actualM = actualM, .actualN = actualN},
+                };
+                dispatchBool(bias.valid(), [&]<bool USE_BIAS>() {
+                    launch_with_epilogue.template operator()<Final, USE_BIAS, false>(finalArgs);
+                });
+            } else {
+                // Half-split RoPE requires a whole 128-wide attention head per warp.
+                assert(false);
+            }
         } else if (residual.valid()) {
             assert(gate.valid());
             assert(!bias.valid());

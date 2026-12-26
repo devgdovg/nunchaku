@@ -15,6 +15,8 @@ class W4A4Layout:
         Number of tokens processed by one CTA in the M direction.
     block_n : int, default=128
         Number of output/input channels processed by one CTA in the N direction.
+        Note: qkv projections with half-split RoPE require ``block_n`` to be a
+        multiple of 128 and cannot use the ``block_n=64`` layouts.
     num_warps : int, default=8
         Number of warps per CTA. The kernel requires ``block_m / num_warps`` to
         be a multiple of 32 for the current W4A4 implementation.
@@ -49,6 +51,9 @@ SUPPORTED_W4A4_LAYOUTS: tuple[W4A4Layout, ...] = (
     W4A4Layout(block_m=256, block_n=128, num_warps=8),
     W4A4Layout(block_m=128, block_n=128, num_warps=4),
     W4A4Layout(block_m=64, block_n=128, num_warps=2),
+    W4A4Layout(block_m=256, block_n=64, num_warps=8),
+    W4A4Layout(block_m=128, block_n=64, num_warps=4),
+    W4A4Layout(block_m=64, block_n=64, num_warps=2),
 )
 
 

@@ -60,6 +60,10 @@ using GEMMConfig_W4A4_FP16_FasterI2F = GEMMConfig_W4A4<false, true>;
 #if defined(NUNCHAKU_MOSS_ONLY)
 using GEMMConfig_W4A4_BF16_M128 = GEMMConfig_W4A4<true, false, 128, 128, 4>;
 using GEMMConfig_W4A4_BF16_M64  = GEMMConfig_W4A4<true, false, 64, 128, 2>;
+// BLOCK_N=64 variants are only used by non-qkv projections (e.g. o/ffn).
+using GEMMConfig_W4A4_BF16_M256_N64 = GEMMConfig_W4A4<true, false, 256, 64, 8>;
+using GEMMConfig_W4A4_BF16_M128_N64 = GEMMConfig_W4A4<true, false, 128, 64, 4>;
+using GEMMConfig_W4A4_BF16_M64_N64  = GEMMConfig_W4A4<true, false, 64, 64, 2>;
 #endif
 
 class GEMMConfig_W8A8 {
