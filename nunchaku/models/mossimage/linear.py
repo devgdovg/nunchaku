@@ -78,6 +78,7 @@ class MOSSImageW4A4OProject(SVDQW4A4Linear):
             gate=gate,
             fp4=True,
             alpha=self.wtscale,
+            layout=self.layout,
         )
         return output.reshape(batch_size, seq_len, -1)
 

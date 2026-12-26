@@ -36,7 +36,10 @@ void gemm_w4a4(Tensor act,            // packed act [M, K / 2]
                int attn_tokens,
                int rope_mode   = 0,
                Tensor residual = {}, // [M, N], for gated residual epilogue
-               Tensor gate     = {});    // [N], for gated residual epilogue
+               Tensor gate     = {}, // [N], for gated residual epilogue
+               int block_m     = 256,
+               int block_n     = 128,
+               int num_warps   = 8);
 void linearattn_vk_mul_q(Tensor q, Tensor vk);
 
 void quantize_w4a4_act_fuse_lora(Tensor input,
@@ -46,7 +49,10 @@ void quantize_w4a4_act_fuse_lora(Tensor input,
                                  Tensor lora_act_out,
                                  Tensor smooth = {},
                                  bool fuse_glu = false,
-                                 bool fp4      = false);
+                                 bool fp4      = false,
+                                 int block_m   = 256,
+                                 int block_n   = 128,
+                                 int num_warps = 8);
 void quantize_w4a4_act(Tensor input, Tensor output, Tensor oscales);
 void quantize_w4a4_wgt(Tensor input, Tensor output, Tensor oscales);
 

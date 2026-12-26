@@ -26,15 +26,20 @@
 
 namespace nunchaku::kernels {
 
-template<bool bf16, bool faster_i2f = false>
+template<bool bf16, bool faster_i2f = false, int block_m = 256, int block_n = 128, int num_warps = 8>
 class GEMMConfig_W4A4 {
 public:
     // BE CAREFUL: weights need to be repacked when the tiling size changes
 
-    static constexpr int BLOCK_M   = 256;
-    static constexpr int BLOCK_N   = 128;
+    static constexpr int BLOCK_M   = block_m;
+    static constexpr int BLOCK_N   = block_n;
     static constexpr int WARP_SIZE = 32;
-    static constexpr int NUM_WARPS = 8;
+    static constexpr int NUM_WARPS = num_warps;
+
+    static_assert(BLOCK_M > 0 && BLOCK_N > 0 && NUM_WARPS > 0, "invalid W4A4 tile size");
+    static_assert(BLOCK_M % NUM_WARPS == 0, "BLOCK_M must be divisible by NUM_WARPS");
+    static_assert((BLOCK_M / NUM_WARPS) % 32 == 0, "WARP_M must be a multiple of 32");
+    static_assert(BLOCK_N % 32 == 0, "WARP_N must be a multiple of 32");
 
     static constexpr int INSN_M = 16;
     static constexpr int INSN_N = 16;
@@ -51,6 +56,11 @@ public:
 using GEMMConfig_W4A4_FP16           = GEMMConfig_W4A4<false>;
 using GEMMConfig_W4A4_BF16           = GEMMConfig_W4A4<true>;
 using GEMMConfig_W4A4_FP16_FasterI2F = GEMMConfig_W4A4<false, true>;
+
+#if defined(NUNCHAKU_MOSS_ONLY)
+using GEMMConfig_W4A4_BF16_M128 = GEMMConfig_W4A4<true, false, 128, 128, 4>;
+using GEMMConfig_W4A4_BF16_M64  = GEMMConfig_W4A4<true, false, 64, 128, 2>;
+#endif
 
 class GEMMConfig_W8A8 {
 public:

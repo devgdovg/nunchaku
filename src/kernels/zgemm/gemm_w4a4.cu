@@ -15,7 +15,33 @@ struct FasterI2FMode {
 };
 
 template<typename F>
-static void invoke_launch(Tensor::ScalarType dtype, bool use_fp4, bool fasterI2F, F &&launch) {
+static void invoke_launch(Tensor::ScalarType dtype,
+                          bool use_fp4,
+                          bool fasterI2F,
+                          F &&launch,
+                          int block_m   = 256,
+                          int block_n   = 128,
+                          int num_warps = 8) {
+#if defined(NUNCHAKU_MOSS_ONLY)
+    (void)fasterI2F;
+    assert(dtype == Tensor::BF16 && use_fp4);
+    if (dtype == Tensor::BF16 && use_fp4) {
+        if (block_m == 256 && block_n == 128 && num_warps == 8) {
+            launch.template operator()<GEMMConfig_W4A4_BF16, true>();
+        } else if (block_m == 128 && block_n == 128 && num_warps == 4) {
+            launch.template operator()<GEMMConfig_W4A4_BF16_M128, true>();
+        } else if (block_m == 64 && block_n == 128 && num_warps == 2) {
+            launch.template operator()<GEMMConfig_W4A4_BF16_M64, true>();
+        } else {
+            assert(false);
+        }
+    } else {
+        assert(false);
+    }
+#else
+    (void)block_m;
+    (void)block_n;
+    (void)num_warps;
     if (fasterI2F && dtype == Tensor::FP16) {
         launch.template operator()<GEMMConfig_W4A4_FP16_FasterI2F, false>();
     } else {
@@ -29,6 +55,7 @@ static void invoke_launch(Tensor::ScalarType dtype, bool use_fp4, bool fasterI2F
             }
         });
     }
+#endif
 }
 
 void gemm_w4a4(Tensor act,            // packed act [M, K / 2]
@@ -62,7 +89,10 @@ void gemm_w4a4(Tensor act,            // packed act [M, K / 2]
                int attn_tokens,
                int rope_mode,
                Tensor residual,
-               Tensor gate) {
+               Tensor gate,
+               int block_m,
+               int block_n,
+               int num_warps) {
     Tensor::ScalarType dtype = Tensor::INVALID_SCALAR_TYPE;
     if (!fp4) {
         dtype = ascales.dtype();
@@ -74,7 +104,10 @@ void gemm_w4a4(Tensor act,            // packed act [M, K / 2]
             }
         }
     }
-    invoke_launch(dtype, fp4, FasterI2FMode::check(act_unsigned), [&]<typename Config, bool USE_FP4>() {
+    invoke_launch(dtype,
+                  fp4,
+                  FasterI2FMode::check(act_unsigned),
+                  [&]<typename Config, bool USE_FP4>() {
         GEMM_W4A4_Launch<Config, USE_FP4>::gemm_w4a4(act,
                                                      wgt,
                                                      out,
@@ -107,13 +140,22 @@ void gemm_w4a4(Tensor act,            // packed act [M, K / 2]
                                                      rope_mode,
                                                      residual,
                                                      gate);
-    });
+    },
+                  block_m,
+                  block_n,
+                  num_warps);
 }
 
 void linearattn_vk_mul_q(Tensor q, Tensor vk) {
+#if defined(NUNCHAKU_MOSS_ONLY)
+    (void)q;
+    (void)vk;
+    assert(false);
+#else
     invoke_launch(q.dtype(), false, false, [&]<typename Config, bool USE_FP4>() {
         GEMM_W4A4_Launch<Config, false>::linearattn_vk_mul_q(q, vk);
     });
+#endif
 }
 
 void quantize_w4a4_act_fuse_lora(Tensor input,
@@ -123,22 +165,46 @@ void quantize_w4a4_act_fuse_lora(Tensor input,
                                  Tensor lora_act_out,
                                  Tensor smooth,
                                  bool fuse_glu,
-                                 bool fp4) {
-    invoke_launch(input.dtype(), fp4, false, [&]<typename Config, bool USE_FP4>() {
-        GEMM_W4A4_Launch<Config, USE_FP4>::quantize_w4a4_act_fuse_lora(
-            input, output, oscales, lora_down, lora_act_out, smooth, fuse_glu, fp4);
-    });
+                                 bool fp4,
+                                 int block_m,
+                                 int block_n,
+                                 int num_warps) {
+    invoke_launch(
+        input.dtype(),
+        fp4,
+        false,
+        [&]<typename Config, bool USE_FP4>() {
+            GEMM_W4A4_Launch<Config, USE_FP4>::quantize_w4a4_act_fuse_lora(
+                input, output, oscales, lora_down, lora_act_out, smooth, fuse_glu, fp4);
+        },
+        block_m,
+        block_n,
+        num_warps);
 }
 
 void quantize_w4a4_act(Tensor input, Tensor output, Tensor oscales) {
+#if defined(NUNCHAKU_MOSS_ONLY)
+    (void)input;
+    (void)output;
+    (void)oscales;
+    assert(false);
+#else
     invoke_launch(input.dtype(), false, false, [&]<typename Config, bool USE_FP4>() {
         GEMM_W4A4_Launch<Config, false>::quantize_w4a4_act(input, output, oscales);
     });
+#endif
 }
 void quantize_w4a4_wgt(Tensor input, Tensor output, Tensor oscales) {
+#if defined(NUNCHAKU_MOSS_ONLY)
+    (void)input;
+    (void)output;
+    (void)oscales;
+    assert(false);
+#else
     invoke_launch(input.dtype(), false, false, [&]<typename Config, bool USE_FP4>() {
         GEMM_W4A4_Launch<Config, false>::quantize_w4a4_wgt(input, output, oscales);
     });
+#endif
 }
 
 bool FasterI2FMode::check(bool act_unsigned) {

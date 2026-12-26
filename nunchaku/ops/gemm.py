@@ -7,6 +7,7 @@ import math
 import torch
 
 from .._C import ops
+from .layout import W4A4Layout, coerce_w4a4_layout
 
 
 def svdq_gemm_w4a4_cuda(
@@ -40,6 +41,7 @@ def svdq_gemm_w4a4_cuda(
     out_v: torch.Tensor | None = None,
     attn_tokens: int = 0,
     rope_mode: int = 0,
+    layout: W4A4Layout | tuple[int, int, int] | None = None,
 ):
     """
     Quantized GEMM using SVDQuant W4A4 CUDA kernel, with support for LoRA, rotary embeddings, normalization, and fused activations.
@@ -108,6 +110,8 @@ def svdq_gemm_w4a4_cuda(
     rope_mode : int, default=0
         0 = interleaved RoPE (existing behavior), 1 = half-split RoPE with the
         simple sin|cos layout.
+    layout : W4A4Layout or tuple of (block_m, block_n, num_warps), optional
+        W4A4 tile layout used for this launch. Defaults to ``(256, 128, 8)``.
 
     Returns
     -------
@@ -132,6 +136,7 @@ def svdq_gemm_w4a4_cuda(
         lora_scales = [1.0] * math.ceil(rank / 16)
     if alpha is None:
         alpha = 1.0
+    layout_args = coerce_w4a4_layout(layout).as_tuple()
     ops.gemm_w4a4(
         act,
         wgt,
@@ -163,6 +168,7 @@ def svdq_gemm_w4a4_cuda(
         out_v,
         attn_tokens,
         rope_mode,
+        *layout_args,
     )
 
 
@@ -179,6 +185,7 @@ def svdq_gemm_w4a4_gated_residual_cuda(
     gate: torch.Tensor,
     fp4: bool = True,
     alpha: float | None = 1.0,
+    layout: W4A4Layout | tuple[int, int, int] | None = None,
 ):
     """W4A4 GEMM with the MOSS gated-residual epilogue.
 
@@ -194,6 +201,7 @@ def svdq_gemm_w4a4_gated_residual_cuda(
     if not residual.is_contiguous():
         residual = residual.contiguous()
 
+    layout_args = coerce_w4a4_layout(layout).as_tuple()
     ops.gemm_w4a4_gated_residual(
         act,
         wgt,
@@ -207,4 +215,5 @@ def svdq_gemm_w4a4_gated_residual_cuda(
         gate,
         fp4,
         alpha,
+        *layout_args,
     )
