@@ -9,4 +9,4 @@ template class GEMM_W4A4_Launch<GEMMConfig_W4A4_BF16_M256_N64, true>;
 template class GEMM_W4A4_Launch<GEMMConfig_W4A4_BF16_M128_N64, true>;
 template class GEMM_W4A4_Launch<GEMMConfig_W4A4_BF16_M64_N64, true>;
 #endif
-};
+}; // namespace nunchaku::kernels

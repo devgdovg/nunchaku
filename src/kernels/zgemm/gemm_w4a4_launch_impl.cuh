@@ -76,7 +76,7 @@ void GEMM_W4A4_Launch<GEMMConfig_W4A4_FP16, false>::gemm_w4a4(
         assert(wcscales.numel() == N);
         assert(residual.valid() == gate.valid());
 
-        using Nop = typename GEMM::EpilogueNop;
+        using Nop    = typename GEMM::EpilogueNop;
         using LoraUp = Lora;
 
         const int rank_up = lora_up.shape[1];
@@ -125,33 +125,33 @@ void GEMM_W4A4_Launch<GEMMConfig_W4A4_FP16, false>::gemm_w4a4(
             checkCUDA(cudaGetLastError());
         };
 
-        auto launch_with_epilogue = [&]<typename FinalEpilogue, bool USE_BIAS, bool USE_ALPHA>(
-            typename FinalEpilogue::Arguments finalArgs) {
-            using Bias     = typename GEMM::template EpilogueBias<USE_BIAS, true>;
-            using LoraEp   = typename LoraUp::EpilogueLoraUp;
-            using Inner    = typename GEMM::template EpilogueCombination<LoraEp, Nop, FinalEpilogue, Nop>;
-            using Combined = typename GEMM::template EpilogueCombination<Bias, Inner, Nop>;
-            typename Combined::Arguments args{
-                typename Bias::Arguments{
-                    .bias  = USE_BIAS ? bias.data_ptr<packed_wscale_t>() : nullptr,
-                    .scale = wcscales.data_ptr<packed_wscale_t>(),
-                },
-                typename Inner::Arguments{
-                    typename LoraEp::Arguments{
-                        .lora_act    = lora_act_in.data_ptr<float>(),
-                        .lora_wgt_up = lora_up.data_ptr<packed_fpsum_t>(),
-                        .rank        = rank_up,
-                        .scales      = scales,
-                        .alwaysfalse = false,
+        auto launch_with_epilogue =
+            [&]<typename FinalEpilogue, bool USE_BIAS, bool USE_ALPHA>(typename FinalEpilogue::Arguments finalArgs) {
+                using Bias     = typename GEMM::template EpilogueBias<USE_BIAS, true>;
+                using LoraEp   = typename LoraUp::EpilogueLoraUp;
+                using Inner    = typename GEMM::template EpilogueCombination<LoraEp, Nop, FinalEpilogue, Nop>;
+                using Combined = typename GEMM::template EpilogueCombination<Bias, Inner, Nop>;
+                typename Combined::Arguments args{
+                    typename Bias::Arguments{
+                        .bias  = USE_BIAS ? bias.data_ptr<packed_wscale_t>() : nullptr,
+                        .scale = wcscales.data_ptr<packed_wscale_t>(),
+                    },
+                    typename Inner::Arguments{
+                        typename LoraEp::Arguments{
+                            .lora_act    = lora_act_in.data_ptr<float>(),
+                            .lora_wgt_up = lora_up.data_ptr<packed_fpsum_t>(),
+                            .rank        = rank_up,
+                            .scales      = scales,
+                            .alwaysfalse = false,
+                        },
+                        typename Nop::Arguments{},
+                        finalArgs,
+                        typename Nop::Arguments{},
                     },
                     typename Nop::Arguments{},
-                    finalArgs,
-                    typename Nop::Arguments{},
-                },
-                typename Nop::Arguments{},
+                };
+                launch_fp4.template operator()<Combined, USE_ALPHA>(args);
             };
-            launch_fp4.template operator()<Combined, USE_ALPHA>(args);
-        };
 
         if (rotary_emb.valid()) {
             if constexpr (GEMM::BLOCK_N >= 128 && GEMM::BLOCK_N % 128 == 0) {
@@ -682,68 +682,68 @@ void GEMM_W4A4_Launch<Config, USE_FP4>::quantize_w4a4_act_fuse_lora(Tensor input
         assert(fp4);
         assert(!fuse_glu);
 #endif
-    const int actualM = input.numel() / input.shape[-1];
-    const int actualN = input.shape[-1];
+        const int actualM = input.numel() / input.shape[-1];
+        const int actualN = input.shape[-1];
 
-    const int M = ceilDiv(actualM, GEMM::BLOCK_M) * GEMM::BLOCK_M;
-    const int N = ceilDiv(actualN / (fuse_glu ? 2 : 1), GEMM::BLOCK_N) * GEMM::BLOCK_N;
+        const int M = ceilDiv(actualM, GEMM::BLOCK_M) * GEMM::BLOCK_M;
+        const int N = ceilDiv(actualN / (fuse_glu ? 2 : 1), GEMM::BLOCK_N) * GEMM::BLOCK_N;
 
-    assert(output.dtype() == Tensor::INT8);
-    assert(output.numel() / output.shape[-1] == M);
-    assert(output.shape[-1] == N / 2);
+        assert(output.dtype() == Tensor::INT8);
+        assert(output.numel() / output.shape[-1] == M);
+        assert(output.shape[-1] == N / 2);
 
-    // assert(oscales.dtype() == Tensor::FP16);
-    if (fp4) {
-        assert(oscales.dtype() == Tensor::FP8_E4M3);
-        assert(oscales.numel() == M * N / GEMM::WARP_K * 4);
-    } else {
-        assert(isTypeMatch<half_t>(oscales.dtype()));
-        assert(oscales.numel() == M * N / GEMM::WARP_K);
-    }
+        // assert(oscales.dtype() == Tensor::FP16);
+        if (fp4) {
+            assert(oscales.dtype() == Tensor::FP8_E4M3);
+            assert(oscales.numel() == M * N / GEMM::WARP_K * 4);
+        } else {
+            assert(isTypeMatch<half_t>(oscales.dtype()));
+            assert(oscales.numel() == M * N / GEMM::WARP_K);
+        }
 
-    const int rank = lora_down.shape[1];
+        const int rank = lora_down.shape[1];
 
-    assert(rank % 16 == 0);
+        assert(rank % 16 == 0);
 
-    assert(lora_down.shape[0] == N);
-    // assert(lora_down.shape[1] == Lora::LORA_RANK);
-    assert(lora_act_out.shape[0] == M);
-    assert(lora_act_out.shape[1] == rank);
+        assert(lora_down.shape[0] == N);
+        // assert(lora_down.shape[1] == Lora::LORA_RANK);
+        assert(lora_act_out.shape[0] == M);
+        assert(lora_act_out.shape[1] == rank);
 
-    lora_act_out.zero_();
+        lora_act_out.zero_();
 
-    dim3 grid(M / GEMM::BLOCK_M, N / GEMM::BLOCK_N);
+        dim3 grid(M / GEMM::BLOCK_M, N / GEMM::BLOCK_N);
 
-    // dispatchVal(rank, LoraRanks(), [&]<int RANK>() {
+        // dispatchVal(rank, LoraRanks(), [&]<int RANK>() {
 #if defined(NUNCHAKU_MOSS_ONLY)
-    assert(fuse_glu == false);
-    {
-        using kernel = typename GEMM::quantize_w4a4_fuse_lora_kernel<false, USE_FP4>;
+        assert(fuse_glu == false);
+        {
+            using kernel = typename GEMM::quantize_w4a4_fuse_lora_kernel<false, USE_FP4>;
 
-        auto func = invoke_kernel<kernel, typename kernel::Arguments>;
+            auto func = invoke_kernel<kernel, typename kernel::Arguments>;
 
-        checkCUDA(cudaFuncSetAttribute(func, cudaFuncAttributeMaxDynamicSharedMemorySize, kernel::SHMEM_SIZE));
+            checkCUDA(cudaFuncSetAttribute(func, cudaFuncAttributeMaxDynamicSharedMemorySize, kernel::SHMEM_SIZE));
 
-        // log(std::format("quantize_w4a4_act_fuse_lora M={} N={} input={} output={} (size={} numel={})", M, N,
-        // input.data_ptr(), output.data_ptr(), output.buffer->getSize(), output.numel()));
+            // log(std::format("quantize_w4a4_act_fuse_lora M={} N={} input={} output={} (size={} numel={})", M, N,
+            // input.data_ptr(), output.data_ptr(), output.buffer->getSize(), output.numel()));
 
-        func<<<grid, GEMM::WARP_SIZE * GEMM::NUM_WARPS, kernel::SHMEM_SIZE, getCurrentCUDAStream()>>>(
-            typename kernel::Arguments{
-                .input         = input.data_ptr<half_t>(),
-                .smooth_factor = smooth.valid() ? smooth.data_ptr<packed_wscale_t>() : nullptr,
-                .output        = output.data_ptr<packed_act_t>(),
-                .oscales       = oscales.data_ptr<typename kernel::oscales_t>(),
-                .lora_wgt_down = lora_down.data_ptr<packed_fpsum_t>(),
-                .lora_act      = lora_act_out.data_ptr<float>(),
-                .lora_rank     = rank,
-                .M             = M,
-                .N             = N,
-                .actualM       = actualM,
-                .actualN       = actualN,
-                .alwaysfalse   = false,
-            });
-        checkCUDA(cudaGetLastError());
-    }
+            func<<<grid, GEMM::WARP_SIZE * GEMM::NUM_WARPS, kernel::SHMEM_SIZE, getCurrentCUDAStream()>>>(
+                typename kernel::Arguments{
+                    .input         = input.data_ptr<half_t>(),
+                    .smooth_factor = smooth.valid() ? smooth.data_ptr<packed_wscale_t>() : nullptr,
+                    .output        = output.data_ptr<packed_act_t>(),
+                    .oscales       = oscales.data_ptr<typename kernel::oscales_t>(),
+                    .lora_wgt_down = lora_down.data_ptr<packed_fpsum_t>(),
+                    .lora_act      = lora_act_out.data_ptr<float>(),
+                    .lora_rank     = rank,
+                    .M             = M,
+                    .N             = N,
+                    .actualM       = actualM,
+                    .actualN       = actualN,
+                    .alwaysfalse   = false,
+                });
+            checkCUDA(cudaGetLastError());
+        }
 #else
     dispatchBool(fuse_glu, [&]<bool FUSE_GLU>() {
         // using Lora = typename GEMM::Lora<RANK>;
@@ -774,7 +774,7 @@ void GEMM_W4A4_Launch<Config, USE_FP4>::quantize_w4a4_act_fuse_lora(Tensor input
         checkCUDA(cudaGetLastError());
     });
 #endif
-    // });
+        // });
 #if defined(NUNCHAKU_MOSS_ONLY)
     }
 #endif

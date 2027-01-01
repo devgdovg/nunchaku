@@ -34,9 +34,7 @@ class W4A4Layout:
         if self.block_m % self.num_warps:
             raise ValueError(f"block_m ({self.block_m}) must be divisible by num_warps ({self.num_warps})")
         if (self.block_m // self.num_warps) % 32:
-            raise ValueError(
-                f"block_m / num_warps ({self.block_m // self.num_warps}) must be a multiple of 32"
-            )
+            raise ValueError(f"block_m / num_warps ({self.block_m // self.num_warps}) must be a multiple of 32")
         if self.block_n % 32:
             raise ValueError(f"block_n ({self.block_n}) must be a multiple of 32")
 

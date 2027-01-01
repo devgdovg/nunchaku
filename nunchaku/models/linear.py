@@ -202,9 +202,7 @@ class SVDQW4A4Linear(nn.Module):
         output = output.reshape(batch_size, seq_len, -1)
         return output
 
-    def quantize(
-        self, x: torch.Tensor, pad_size: int | None = None
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def quantize(self, x: torch.Tensor, pad_size: int | None = None) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """
         Quantize input to 4-bit and compute low-rank hidden states. It will call :func:`~nunchaku.ops.quantize.svdq_quantize_w4a4_act_fuse_lora_cuda`.
 

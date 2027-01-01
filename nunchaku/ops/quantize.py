@@ -72,9 +72,7 @@ def svdq_quantize_w4a4_act_fuse_lora_cuda(
     if pad_size is None:
         pad_size = normalized_layout.block_m
     elif pad_size != normalized_layout.block_m:
-        raise ValueError(
-            f"pad_size ({pad_size}) must equal layout.block_m ({normalized_layout.block_m})"
-        )
+        raise ValueError(f"pad_size ({pad_size}) must equal layout.block_m ({normalized_layout.block_m})")
     layout_args = normalized_layout.as_tuple()
     batch_size_pad = ceil_divide(batch_size, pad_size) * pad_size
     if output is None:
