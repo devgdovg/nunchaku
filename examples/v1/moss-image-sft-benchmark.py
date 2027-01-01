@@ -22,6 +22,8 @@ MOSS_IMAGE_BENCH_STEPS
     Pipeline steps (default 8).
 MOSS_IMAGE_BENCH_WARMUP / MOSS_IMAGE_BENCH_ITERS
     Warmup and measured iterations (default 2 / 5).
+MOSS_IMAGE_LAYOUT
+    Optional W4A4 tile layout as ``block_m,block_n,num_warps`` (default: 256,128,8).
 MOSS_IMAGE_FP4_OUTPUT
     Optional path for the last generated image in pipeline scope.
 """
@@ -61,6 +63,7 @@ PROMPT = os.environ.get(
     "MOSS_IMAGE_PROMPT",
     "A wide view of a refrigerator beside a kitchen counter with a fruit bowl, soft daylight, highly detailed.",
 )
+LAYOUT = os.environ.get("MOSS_IMAGE_LAYOUT", "").strip()
 
 
 def _sync() -> None:
@@ -92,11 +95,17 @@ def _summary(name: str, times: list[float], peak_gib: float) -> None:
 
 
 def _load_transformer():
-    return NunchakuMOSSImageTransformer.from_pretrained(
+    transformer = NunchakuMOSSImageTransformer.from_pretrained(
         ckpt_path,
         torch_dtype=torch.bfloat16,
         device="cuda",
     )
+    if LAYOUT:
+        parts = tuple(int(item) for item in LAYOUT.split(","))
+        if len(parts) != 3:
+            raise ValueError("MOSS_IMAGE_LAYOUT must be block_m,block_n,num_warps")
+        transformer.set_w4a4_layout(parts)
+    return transformer
 
 
 def _transformer_inputs(transformer):
@@ -120,11 +129,13 @@ def _bench_transformer() -> None:
 
     def _measure_pack(name: str, value: torch.Tensor) -> None:
         pack_times = []
+        qkv = transformer.layers[0].proj["qkv"]  # noqa: F821
+        pad_size = getattr(getattr(qkv, "layout", None), "block_m", 256)
         for _ in range(5):
             transformer._rope_cache.clear()  # noqa: F821
             _sync()
             start = time.perf_counter()
-            transformer._rope_cache.pack(value)  # noqa: F821
+            transformer._rope_cache.pack(value, pad_size=pad_size)  # noqa: F821
             _sync()
             pack_times.append((time.perf_counter() - start) * 1e3)
         print(f"{name} rope pack: median={statistics.median(pack_times):.3f} ms")
@@ -170,7 +181,7 @@ def _bench_pipeline() -> None:
     pipe = _load_pipeline(transformer)
 
     def call():
-        pipe(  # noqa: F821
+        return pipe(  # noqa: F821
             PROMPT,
             height=HEIGHT,
             width=WIDTH,

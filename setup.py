@@ -68,7 +68,7 @@ if __name__ == "__main__":
     fp = open("nunchaku/__version__.py", "r").read()
     version = eval(fp.strip().split()[-1])
 
-    devg_version = "devg1.1"
+    devg_version = "devg1.2"
 
     torch_version = torch.__version__.split("+")[0]
     torch_major_minor_version = ".".join(torch_version.split(".")[:2])
@@ -115,6 +115,7 @@ if __name__ == "__main__":
     NVCC_FLAGS = [
         "-DENABLE_BF16=1",
         "-DBUILD_NUNCHAKU=1",
+        "-DNUNCHAKU_MOSS_ONLY=1",
         "-g",
         "-std=c++20",
         "-UNDEBUG",
@@ -172,10 +173,6 @@ if __name__ == "__main__":
             "src/kernels/misc_kernels.cu",
             "src/kernels/zgemm/gemm_w4a4.cu",
             "src/kernels/zgemm/gemm_w4a4_test.cu",
-            "src/kernels/zgemm/gemm_w4a4_launch_fp16_int4.cu",
-            "src/kernels/zgemm/gemm_w4a4_launch_fp16_int4_fasteri2f.cu",
-            "src/kernels/zgemm/gemm_w4a4_launch_fp16_fp4.cu",
-            "src/kernels/zgemm/gemm_w4a4_launch_bf16_int4.cu",
             "src/kernels/zgemm/gemm_w4a4_launch_bf16_fp4.cu",
             "src/kernels/zgemm/gemm_w8a8.cu",
             "src/kernels/zgemm/attention.cu",

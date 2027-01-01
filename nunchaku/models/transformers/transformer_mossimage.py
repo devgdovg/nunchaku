@@ -22,6 +22,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from ...ops.gemm import svdq_gemm_w4a4_cuda
+from ...ops.layout import W4A4Layout, coerce_w4a4_layout
 from ...ops.quantize import svdq_quantize_w4a4_act_fuse_lora_cuda
 from ...utils import get_precision, pad_tensor
 from ..linear import SVDQW4A4Linear
@@ -91,11 +92,11 @@ class NunchakuMOSSImageRopeCache:
     def clear(self) -> None:
         self.cache.clear()
 
-    def pack(self, rope: torch.Tensor) -> torch.Tensor:
-        key = (rope.data_ptr(), tuple(rope.shape))
+    def pack(self, rope: torch.Tensor, pad_size: int = 256) -> torch.Tensor:
+        key = (rope.data_ptr(), tuple(rope.shape), pad_size)
         packed = self.cache.get(key)
         if packed is None:
-            packed = pad_tensor(rope.float().contiguous(), 256, dim=1)
+            packed = pad_tensor(rope.float().contiguous(), pad_size, dim=1)
             self.cache[key] = packed
         return packed
 
@@ -283,12 +284,14 @@ def _run_fused_qkv(
     batch, seq_len, channels = y.shape
     assert batch == 1, "MOSS fused RoPE currently expects one sample per block call"
     flat = y.reshape(batch * seq_len, channels)
+    layout = coerce_w4a4_layout(linear.layout)
     quantized, ascales, lora_act = svdq_quantize_w4a4_act_fuse_lora_cuda(
         flat,
         lora_down=linear.proj_down,
         smooth=linear.smooth_factor,
         fp4=linear.precision == "nvfp4",
-        pad_size=256,
+        pad_size=layout.block_m,
+        layout=layout,
     )
     out = torch.empty(flat.shape[0], linear.out_features, dtype=flat.dtype, device=flat.device)
     svdq_gemm_w4a4_cuda(
@@ -305,8 +308,9 @@ def _run_fused_qkv(
         wcscales=linear.wcscales,
         norm_q=q_norm.weight,
         norm_k=k_norm.weight,
-        rotary_emb=rope_cache.pack(rope),
+        rotary_emb=rope_cache.pack(rope, pad_size=layout.block_m),
         rope_mode=1,
+        layout=layout,
     )
     return out.view(batch, seq_len, -1)
 
@@ -410,6 +414,24 @@ class NunchakuMOSSImageTransformer(MOSSImageTransformer, NunchakuModelLoaderMixi
 
     def _clear_rope_cache(self, module: nn.Module, args: tuple[Any, ...]) -> None:
         self._rope_cache.clear()
+
+    def set_w4a4_layout(self, layout: W4A4Layout | tuple[int, int, int] | None) -> "NunchakuMOSSImageTransformer":
+        """Select the W4A4 tile layout for every quantized projection in this transformer.
+
+        qkv projections use half-split RoPE and always keep ``block_n=128``;
+        other projections use the selected layout.
+        """
+        normalized = coerce_w4a4_layout(layout)
+        qkv_layout = normalized
+        if normalized.block_n % 128 != 0:
+            qkv_layout = coerce_w4a4_layout((normalized.block_m, 128, normalized.num_warps))
+        for name, module in self.named_modules():
+            if isinstance(module, SVDQW4A4Linear):
+                is_qkv = name.rsplit(".", 1)[-1] == "qkv"
+                module.set_layout(qkv_layout if is_qkv else normalized)
+        if hasattr(self, "_rope_cache"):
+            self._rope_cache.clear()
+        return self
 
     @classmethod
     @utils.validate_hf_hub_args

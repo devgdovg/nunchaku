@@ -7,6 +7,7 @@ from torch import nn
 
 from ..ops.gemm import svdq_gemm_w4a4_cuda
 from ..ops.gemv import awq_gemv_w4a16_cuda
+from ..ops.layout import W4A4Layout, coerce_w4a4_layout
 from ..ops.quantize import svdq_quantize_w4a4_act_fuse_lora_cuda
 
 
@@ -75,6 +76,7 @@ class SVDQW4A4Linear(nn.Module):
         act_unsigned: bool = False,
         torch_dtype: torch.dtype = torch.bfloat16,
         device: str | torch.device | None = None,
+        layout: W4A4Layout | tuple[int, int, int] | None = None,
     ):
         super(SVDQW4A4Linear, self).__init__()
         if device is None:
@@ -85,6 +87,7 @@ class SVDQW4A4Linear(nn.Module):
 
         self.precision = precision
         self.torch_dtype = torch_dtype
+        self.layout = coerce_w4a4_layout(layout)
 
         if precision == "nvfp4":
             self.group_size = 16
@@ -131,6 +134,11 @@ class SVDQW4A4Linear(nn.Module):
             self.wcscales = None
 
         self.act_unsigned = act_unsigned
+
+    def set_layout(self, layout: W4A4Layout | tuple[int, int, int] | None) -> "SVDQW4A4Linear":
+        """Select the W4A4 tile layout used by subsequent launches on this layer."""
+        self.layout = coerce_w4a4_layout(layout)
+        return self
 
     @classmethod
     def from_linear(cls, linear: nn.Linear, **kwargs):
@@ -194,7 +202,7 @@ class SVDQW4A4Linear(nn.Module):
         output = output.reshape(batch_size, seq_len, -1)
         return output
 
-    def quantize(self, x: torch.Tensor, pad_size: int = 256) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def quantize(self, x: torch.Tensor, pad_size: int | None = None) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """
         Quantize input to 4-bit and compute low-rank hidden states. It will call :func:`~nunchaku.ops.quantize.svdq_quantize_w4a4_act_fuse_lora_cuda`.
 
@@ -203,7 +211,7 @@ class SVDQW4A4Linear(nn.Module):
         x : torch.Tensor, shape (N, in_features), dtype float16 or bfloat16
             Input tensor.
         pad_size : int, optional
-            Batch padding size. Default is 256.
+            Batch padding size. Defaults to ``self.layout.block_m``.
 
         Returns
         -------
@@ -218,8 +226,16 @@ class SVDQW4A4Linear(nn.Module):
         -----
         N: batch size
         """
+        layout = coerce_w4a4_layout(self.layout)
+        if pad_size is None:
+            pad_size = layout.block_m
         quantized_x, ascales, lora_act_out = svdq_quantize_w4a4_act_fuse_lora_cuda(
-            x, lora_down=self.proj_down, smooth=self.smooth_factor, fp4=self.precision == "nvfp4", pad_size=pad_size
+            x,
+            lora_down=self.proj_down,
+            smooth=self.smooth_factor,
+            fp4=self.precision == "nvfp4",
+            pad_size=pad_size,
+            layout=layout,
         )
         return quantized_x, ascales, lora_act_out
 
@@ -271,6 +287,7 @@ class SVDQW4A4Linear(nn.Module):
             alpha=self.wtscale,
             wcscales=self.wcscales,
             act_unsigned=self.act_unsigned,
+            layout=self.layout,
         )
         return output
 
